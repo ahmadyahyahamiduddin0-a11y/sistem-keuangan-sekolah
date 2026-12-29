@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\KasUmumController;
 use App\Http\Controllers\KelasController;
+use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\PembayaranController;
 use App\Http\Controllers\PosPembayaranController;
 use App\Http\Controllers\ProfileController;
@@ -100,6 +102,29 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('role:super_admin|bendahara')->group(function () {
         Route::get('/whatsapp/logs', [WhatsappController::class, 'logs'])->name('whatsapp.logs');
         Route::post('/whatsapp/logs/{waLog}/resend', [WhatsappController::class, 'resend'])->name('whatsapp.logs.resend');
+    });
+
+    // Modul Kas Umum (baca: Admin, Bendahara, Kepsek; tulis: Admin & Bendahara)
+    Route::middleware('role:super_admin|bendahara|kepala_sekolah')->group(function () {
+        Route::get('/kas-umum', [KasUmumController::class, 'index'])->name('kas-umum.index');
+        Route::get('/kas-umum/{kasUmum}/bukti', [KasUmumController::class, 'bukti'])->name('kas-umum.bukti');
+    });
+
+    Route::middleware('role:super_admin|bendahara')->group(function () {
+        Route::post('/kas-umum', [KasUmumController::class, 'store'])->name('kas-umum.store');
+        Route::put('/kas-umum/{kasUmum}', [KasUmumController::class, 'update'])->name('kas-umum.update');
+        Route::delete('/kas-umum/{kasUmum}', [KasUmumController::class, 'destroy'])->name('kas-umum.destroy');
+    });
+
+    // Modul Laporan Keuangan & Rekap per Kelas (Admin, Bendahara, Kepala Sekolah)
+    Route::middleware('role:super_admin|bendahara|kepala_sekolah')->prefix('laporan')->name('laporan.')->group(function () {
+        Route::get('/', fn () => redirect()->route('laporan.arus-kas'))->name('index');
+        Route::get('/arus-kas', [LaporanController::class, 'arusKas'])->name('arus-kas');
+        Route::get('/arus-kas/pdf', [LaporanController::class, 'arusKasPdf'])->name('arus-kas.pdf');
+        Route::get('/arus-kas/csv', [LaporanController::class, 'arusKasCsv'])->name('arus-kas.csv');
+        Route::get('/rekap-kelas', [LaporanController::class, 'rekapKelas'])->name('rekap-kelas');
+        Route::get('/rekap-kelas/pdf', [LaporanController::class, 'rekapKelasPdf'])->name('rekap-kelas.pdf');
+        Route::get('/rekap-kelas/csv', [LaporanController::class, 'rekapKelasCsv'])->name('rekap-kelas.csv');
     });
 });
 

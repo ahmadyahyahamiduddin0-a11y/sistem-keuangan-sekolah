@@ -3,17 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Models\Kelas;
+use App\Models\Pembayaran;
 use App\Models\PosPembayaran;
 use App\Models\Siswa;
 use App\Models\TagihanSiswa;
 use App\Models\TahunAjaran;
+use App\Services\LaporanKeuanganService;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(): View
+    public function index(Request $request, LaporanKeuanganService $laporanService): View
     {
         $tahunAktif = TahunAjaran::active()->first();
+        $isExecutive = $request->user()->hasAnyRole(['super_admin', 'bendahara', 'kepala_sekolah']);
 
         $totalSiswaAktif = Siswa::aktif()->count();
         $totalKelas = $tahunAktif
@@ -32,14 +36,32 @@ class DashboardController extends Controller
             ->take(6)
             ->get();
 
+        $analytics = $isExecutive
+            ? $laporanService->getDashboardAnalytics()
+            : null;
+
+        $transaksiTerbaru = $isExecutive
+            ? $analytics['transaksi_terbaru']
+            : $laporanService->getTransaksiTerbaru(5);
+
+        $pembayaranHariIniTu = ! $isExecutive
+            ? (float) Pembayaran::where('status_pembatalan', '!=', 'dibatalkan')
+                ->whereDate('tanggal_bayar', now()->toDateString())
+                ->sum('nominal_bayar')
+            : 0.0;
+
         return view('dashboard', compact(
             'tahunAktif',
+            'isExecutive',
             'totalSiswaAktif',
             'totalKelas',
             'totalPosPembayaran',
             'totalTagihanBelumLunas',
             'nominalPiutang',
             'kelasSummary',
+            'analytics',
+            'transaksiTerbaru',
+            'pembayaranHariIniTu',
         ));
     }
 }
