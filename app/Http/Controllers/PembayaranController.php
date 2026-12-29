@@ -315,6 +315,21 @@ class PembayaranController extends Controller
         $kodeUrl = str_replace('/', '-', $kodeKuitansi);
         $flashMessage = "Transaksi {$kodeKuitansi} berhasil disimpan.";
 
+        $totalNominal = collect($validated['items'])->sum(fn ($i) => (float) $i['nominal_bayar']);
+        activity('pembayaran')
+            ->causedBy($request->user())
+            ->event('input_pembayaran')
+            ->withProperties([
+                'kode_kuitansi' => $kodeKuitansi,
+                'siswa_id' => $siswa->id,
+                'siswa_nama' => $siswa->nama_lengkap,
+                'metode' => $validated['metode'],
+                'tanggal_bayar' => $tanggalBayar->toDateString(),
+                'jumlah_item' => count($validated['items']),
+                'total_nominal' => round($totalNominal, 2),
+            ])
+            ->log("Input pembayaran {$kodeKuitansi} a.n. {$siswa->nama_lengkap} sebesar " . FormatHelper::rupiah($totalNominal) . '.');
+
         // Kirim notifikasi kuitansi WA otomatis melalui Laravel Queue (tidak menghambat kasir)
         if ($whatsappService->isEnabled() && $whatsappService->isNotifKuitansiEnabled() && filled($siswa->no_hp_wali)) {
             try {
@@ -380,6 +395,15 @@ class PembayaranController extends Controller
             isiPesan: $pesan,
             dikirimOleh: $request->user()->id,
         );
+
+        activity('pembayaran')
+            ->causedBy($request->user())
+            ->event('kirim_wa_manual')
+            ->withProperties([
+                'kode_kuitansi' => $kodeKuitansi,
+                'no_tujuan' => $siswa->no_hp_wali,
+            ])
+            ->log("Mengirim manual kuitansi WA {$kodeKuitansi} ke {$siswa->no_hp_wali}.");
 
         return redirect()
             ->back()
@@ -541,6 +565,15 @@ class PembayaranController extends Controller
             ]);
         });
 
+        activity('pembayaran')
+            ->causedBy($request->user())
+            ->event('pengajuan_batal')
+            ->withProperties([
+                'kode_kuitansi' => $kodeKuitansi,
+                'alasan' => trim($validated['alasan_pembatalan']),
+            ])
+            ->log("Mengajukan pembatalan kuitansi {$kodeKuitansi}. Alasan: " . trim($validated['alasan_pembatalan']));
+
         return redirect()
             ->back()
             ->with('success', "Pengajuan pembatalan untuk kuitansi {$kodeKuitansi} berhasil dikirim. Menunggu persetujuan Bendahara.");
@@ -586,6 +619,14 @@ class PembayaranController extends Controller
             }
         });
 
+        activity('pembayaran')
+            ->causedBy($request->user())
+            ->event('setujui_batal')
+            ->withProperties([
+                'kode_kuitansi' => $kodeKuitansi,
+            ])
+            ->log("Menyetujui pembatalan kuitansi {$kodeKuitansi} dan memulihkan saldo tagihan.");
+
         return redirect()
             ->back()
             ->with('success', "Pembatalan kuitansi {$kodeKuitansi} telah disetujui dan saldo tagihan siswa telah diperbarui.");
@@ -618,6 +659,14 @@ class PembayaranController extends Controller
                 'diajukan_at' => null,
             ]);
         });
+
+        activity('pembayaran')
+            ->causedBy($request->user())
+            ->event('tolak_batal')
+            ->withProperties([
+                'kode_kuitansi' => $kodeKuitansi,
+            ])
+            ->log("Menolak pengajuan pembatalan kuitansi {$kodeKuitansi}.");
 
         return redirect()
             ->back()

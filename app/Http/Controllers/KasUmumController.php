@@ -152,6 +152,20 @@ class KasUmumController extends Controller
 
         $labelTipe = $kas->tipe === 'masuk' ? 'Kas Masuk' : 'Kas Keluar';
 
+        activity('kas_umum')
+            ->causedBy($request->user())
+            ->performedOn($kas)
+            ->event('created')
+            ->withProperties([
+                'kode_transaksi' => $kas->kode_transaksi,
+                'tipe' => $kas->tipe,
+                'kategori' => $kas->kategori,
+                'nominal' => (float) $kas->nominal,
+                'tanggal' => $kas->tanggal->toDateString(),
+                'ada_bukti' => (bool) $kas->bukti_file,
+            ])
+            ->log("Menambahkan {$labelTipe} ({$kas->kode_transaksi}) kategori {$kas->kategori} sebesar Rp " . number_format((float) $kas->nominal, 0, ',', '.') . '.');
+
         return redirect()
             ->route('kas-umum.index')
             ->with('success', "{$labelTipe} ({$kas->kode_transaksi}) berhasil dicatat.");
@@ -190,6 +204,14 @@ class KasUmumController extends Controller
             $buktiPath = null;
         }
 
+        $oldData = [
+            'kategori' => $kasUmum->kategori,
+            'nominal' => (float) $kasUmum->nominal,
+            'tanggal' => $kasUmum->tanggal->toDateString(),
+            'keterangan' => $kasUmum->keterangan,
+            'ada_bukti' => (bool) $kasUmum->bukti_file,
+        ];
+
         $kasUmum->update([
             'kategori' => trim($validated['kategori']),
             'nominal' => round((float) $validated['nominal'], 2),
@@ -202,15 +224,46 @@ class KasUmumController extends Controller
             Storage::disk('local')->delete($oldFileToDelete);
         }
 
+        activity('kas_umum')
+            ->causedBy($request->user())
+            ->performedOn($kasUmum)
+            ->event('updated')
+            ->withProperties([
+                'kode_transaksi' => $kasUmum->kode_transaksi,
+                'old' => $oldData,
+                'new' => [
+                    'kategori' => $kasUmum->kategori,
+                    'nominal' => (float) $kasUmum->nominal,
+                    'tanggal' => $kasUmum->tanggal->toDateString(),
+                    'keterangan' => $kasUmum->keterangan,
+                    'ada_bukti' => (bool) $kasUmum->bukti_file,
+                ],
+            ])
+            ->log("Memperbarui transaksi Kas Umum {$kasUmum->kode_transaksi}.");
+
         return redirect()
             ->back()
             ->with('success', "Transaksi {$kasUmum->kode_transaksi} berhasil diperbarui.");
     }
 
-    public function destroy(KasUmum $kasUmum): RedirectResponse
+    public function destroy(Request $request, KasUmum $kasUmum): RedirectResponse
     {
         $kode = $kasUmum->kode_transaksi;
+        $snapshot = [
+            'kode_transaksi' => $kode,
+            'tipe' => $kasUmum->tipe,
+            'kategori' => $kasUmum->kategori,
+            'nominal' => (float) $kasUmum->nominal,
+            'tanggal' => $kasUmum->tanggal->toDateString(),
+        ];
         $kasUmum->delete();
+
+        activity('kas_umum')
+            ->causedBy($request->user())
+            ->performedOn($kasUmum)
+            ->event('deleted')
+            ->withProperties($snapshot)
+            ->log("Menghapus transaksi Kas Umum {$kode} (soft delete).");
 
         return redirect()
             ->back()
@@ -233,11 +286,13 @@ class KasUmumController extends Controller
         $ext = pathinfo($kasUmum->bukti_file, PATHINFO_EXTENSION);
         $downloadName = str_replace('/', '-', $kasUmum->kode_transaksi) . ($ext ? ".{$ext}" : '');
 
+        $headers = ['X-Content-Type-Options' => 'nosniff'];
+
         if ($request->boolean('download')) {
-            return Storage::disk($disk)->download($kasUmum->bukti_file, $downloadName);
+            return Storage::disk($disk)->download($kasUmum->bukti_file, $downloadName, $headers);
         }
 
-        return Storage::disk($disk)->response($kasUmum->bukti_file, $downloadName);
+        return Storage::disk($disk)->response($kasUmum->bukti_file, $downloadName, $headers);
     }
 
     private function generateKode(string $tipe, Carbon $tanggal): string

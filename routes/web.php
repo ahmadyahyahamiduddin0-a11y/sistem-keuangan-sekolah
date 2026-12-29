@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KasUmumController;
 use App\Http\Controllers\KelasController;
@@ -20,7 +21,9 @@ Route::get('/', function () {
 });
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index'])
+        ->middleware('role:super_admin|tata_usaha|bendahara|kepala_sekolah')
+        ->name('dashboard');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -125,6 +128,11 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/rekap-kelas', [LaporanController::class, 'rekapKelas'])->name('rekap-kelas');
         Route::get('/rekap-kelas/pdf', [LaporanController::class, 'rekapKelasPdf'])->name('rekap-kelas.pdf');
         Route::get('/rekap-kelas/csv', [LaporanController::class, 'rekapKelasCsv'])->name('rekap-kelas.csv');
+    });
+
+    // Audit Log Aktivitas Sistem (KHUSUS Super Admin & Kepala Sekolah)
+    Route::middleware('role:super_admin|kepala_sekolah')->group(function () {
+        Route::get('/audit-log', [AuditLogController::class, 'index'])->name('audit-log.index');
     });
 });
 

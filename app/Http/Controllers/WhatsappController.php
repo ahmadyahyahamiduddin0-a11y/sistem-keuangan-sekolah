@@ -84,11 +84,28 @@ class WhatsappController extends Controller
         Setting::setValue('wa_template_pengingat', trim($validated['wa_template_pengingat']));
 
         // API key hanya ditimpa jika diisi (agar tidak terhapus tak sengaja) atau jika user meminta clear
+        $apiKeyStatus = 'unchanged';
         if ($request->filled('wa_gateway_api_key')) {
             Setting::setValue('wa_gateway_api_key', trim((string) $validated['wa_gateway_api_key']));
+            $apiKeyStatus = 'updated';
         } elseif ($request->boolean('clear_api_key')) {
             Setting::setValue('wa_gateway_api_key', '');
+            $apiKeyStatus = 'cleared';
         }
+
+        activity('pengaturan_wa')
+            ->causedBy($request->user())
+            ->event('updated')
+            ->withProperties([
+                'wa_gateway_enabled' => $request->boolean('wa_gateway_enabled'),
+                'wa_gateway_provider' => $validated['wa_gateway_provider'],
+                'wa_gateway_url' => trim($validated['wa_gateway_url']),
+                'wa_gateway_sender' => trim((string) ($validated['wa_gateway_sender'] ?? '')),
+                'api_key_action' => $apiKeyStatus,
+                'wa_notif_kuitansi_enabled' => $request->boolean('wa_notif_kuitansi_enabled'),
+                'wa_notif_pengingat_enabled' => $request->boolean('wa_notif_pengingat_enabled'),
+            ])
+            ->log('Memperbarui pengaturan WhatsApp Gateway & template pesan.');
 
         return redirect()
             ->route('whatsapp.settings')
@@ -175,6 +192,16 @@ class WhatsappController extends Controller
             dikirimOleh: $request->user()->id,
             existingLog: $waLog,
         );
+
+        activity('pengaturan_wa')
+            ->causedBy($request->user())
+            ->event('resend_wa')
+            ->withProperties([
+                'wa_log_id' => $waLog->id,
+                'no_tujuan' => $waLog->no_tujuan,
+                'jenis_pesan' => $waLog->jenis_pesan,
+            ])
+            ->log("Menjadwalkan kirim ulang log WA #{$waLog->id} ke {$waLog->no_tujuan}.");
 
         return redirect()
             ->back()

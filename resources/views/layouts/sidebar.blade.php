@@ -209,11 +209,25 @@
         </div>
         @endhasanyrole
 
-        {{-- Sistem (Super Admin & Bendahara Log WA) --}}
-        @hasanyrole('super_admin|bendahara')
+        {{-- Sistem & Audit Log --}}
+        @hasanyrole('super_admin|bendahara|kepala_sekolah')
         <div>
             <p class="mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-emerald-400">Sistem</p>
             <ul class="space-y-1">
+                @hasanyrole('super_admin|kepala_sekolah')
+                <li>
+                    <a
+                        href="{{ route('audit-log.index') }}"
+                        class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition {{ request()->routeIs('audit-log.*') ? 'bg-emerald-600 text-white shadow-sm' : 'text-emerald-100 hover:bg-emerald-900 hover:text-white' }}"
+                    >
+                        <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
+                        </svg>
+                        <span>Audit Log</span>
+                    </a>
+                </li>
+                @endhasanyrole
+                @hasanyrole('super_admin|bendahara')
                 @php
                     $waGagalBadge = \App\Models\WaLog::where('status', 'gagal')->count();
                 @endphp
@@ -233,6 +247,7 @@
                         @endif
                     </a>
                 </li>
+                @endhasanyrole
                 @role('super_admin')
                 <li>
                     <a
