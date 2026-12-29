@@ -11,6 +11,8 @@ use App\Models\TagihanSiswa;
 use App\Models\TahunAjaran;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
+use Spatie\Permission\Models\Role;
 
 class DemoDataSeeder extends Seeder
 {
@@ -185,6 +187,35 @@ class DemoDataSeeder extends Seeder
                     'keterangan' => $k['ket'],
                 ],
             );
+        }
+
+        // Buat role siswa & 2 akun login portal siswa untuk uji coba
+        Role::firstOrCreate(['name' => 'siswa', 'guard_name' => 'web']);
+
+        $studentAccounts = [
+            ['nis' => '2026001', 'email' => 'ahmad.fauzi@siswa.test', 'name' => 'Ahmad Fauzi'],
+            ['nis' => '2026002', 'email' => 'siti.rahmawati@siswa.test', 'name' => 'Siti Rahmawati'],
+        ];
+
+        foreach ($studentAccounts as $acc) {
+            $siswa = $siswaModels[$acc['nis']] ?? null;
+            if (! $siswa) {
+                continue;
+            }
+
+            $studentUser = User::updateOrCreate(
+                ['email' => $acc['email']],
+                [
+                    'name' => $acc['name'],
+                    'password' => Hash::make('password'),
+                    'email_verified_at' => now(),
+                ],
+            );
+            $studentUser->syncRoles(['siswa']);
+
+            if (! $siswa->user_id) {
+                $siswa->update(['user_id' => $studentUser->id]);
+            }
         }
     }
 }

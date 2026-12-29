@@ -9,13 +9,18 @@ use App\Models\Siswa;
 use App\Models\TagihanSiswa;
 use App\Models\TahunAjaran;
 use App\Services\LaporanKeuanganService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request, LaporanKeuanganService $laporanService): View
+    public function index(Request $request, LaporanKeuanganService $laporanService): View|RedirectResponse
     {
+        if ($request->user()->hasRole('siswa')) {
+            return redirect()->route('portal.siswa.index');
+        }
+
         $tahunAktif = TahunAjaran::active()->first();
         $isExecutive = $request->user()->hasAnyRole(['super_admin', 'bendahara', 'kepala_sekolah']);
 

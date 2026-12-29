@@ -46,6 +46,7 @@
             <li>Tata Usaha: <code>tu@sekolah.test</code></li>
             <li>Bendahara: <code>bendahara@sekolah.test</code></li>
             <li>Kepala Sekolah: <code>kepsek@sekolah.test</code></li>
+            <li>Siswa / Wali: <code>ahmad.fauzi@siswa.test</code></li>
         </ul>
     </div>
 </x-guest-layout>

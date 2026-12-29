@@ -45,6 +45,7 @@ class FormatHelper
             'tata_usaha' => 'Tata Usaha',
             'bendahara' => 'Bendahara',
             'kepala_sekolah' => 'Kepala Sekolah',
+            'siswa' => 'Siswa / Wali',
             default => ucwords(str_replace('_', ' ', $role)),
         };
     }

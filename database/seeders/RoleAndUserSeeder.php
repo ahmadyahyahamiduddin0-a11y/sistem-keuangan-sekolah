@@ -22,6 +22,7 @@ class RoleAndUserSeeder extends Seeder
             'tata_usaha',
             'bendahara',
             'kepala_sekolah',
+            'siswa',
         ];
 
         foreach ($roles as $roleName) {

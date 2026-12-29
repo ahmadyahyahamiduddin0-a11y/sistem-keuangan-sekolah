@@ -6,6 +6,7 @@ use App\Http\Controllers\KasUmumController;
 use App\Http\Controllers\KelasController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\PembayaranController;
+use App\Http\Controllers\PortalSiswaController;
 use App\Http\Controllers\PosPembayaranController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingController;
@@ -26,7 +27,7 @@ Route::get('/', function () {
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])
-        ->middleware('role:super_admin|tata_usaha|bendahara|kepala_sekolah')
+        ->middleware('role:super_admin|tata_usaha|bendahara|kepala_sekolah|siswa')
         ->name('dashboard');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -148,6 +149,13 @@ Route::middleware(['auth'])->group(function () {
     // Audit Log Aktivitas Sistem (KHUSUS Super Admin & Kepala Sekolah)
     Route::middleware('role:super_admin|kepala_sekolah')->group(function () {
         Route::get('/audit-log', [AuditLogController::class, 'index'])->name('audit-log.index');
+    });
+
+    // Portal Siswa / Orang Tua (KHUSUS role siswa — hanya melihat data miliknya sendiri)
+    Route::middleware('role:siswa')->prefix('portal-siswa')->name('portal.siswa.')->group(function () {
+        Route::get('/', [PortalSiswaController::class, 'index'])->name('index');
+        Route::get('/kuitansi/{kodeUrl}', [PortalSiswaController::class, 'show'])->name('kuitansi');
+        Route::get('/kuitansi/{kodeUrl}/pdf', [PortalSiswaController::class, 'cetakPdf'])->name('kuitansi.pdf');
     });
 });
 

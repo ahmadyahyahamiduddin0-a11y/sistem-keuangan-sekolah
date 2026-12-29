@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['kelas_id', 'nis', 'nama_lengkap', 'nama_wali', 'no_hp_wali', 'status'])]
+#[Fillable(['kelas_id', 'user_id', 'nis', 'nama_lengkap', 'nama_wali', 'no_hp_wali', 'status'])]
 class Siswa extends Model
 {
     use HasFactory, SoftDeletes;
@@ -19,6 +19,11 @@ class Siswa extends Model
     public function kelas(): BelongsTo
     {
         return $this->belongsTo(Kelas::class, 'kelas_id');
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     public function tagihanSiswa(): HasMany

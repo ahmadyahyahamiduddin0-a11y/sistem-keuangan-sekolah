@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\KasUmum;
 use App\Models\Pembayaran;
+use App\Models\Siswa;
 use App\Models\User;
 use App\Support\FormatHelper;
 use Illuminate\Http\RedirectResponse;
@@ -20,6 +21,7 @@ class UserController extends Controller
         'tata_usaha',
         'bendahara',
         'kepala_sekolah',
+        'siswa',
     ];
 
     public function index(Request $request): View
@@ -27,7 +29,7 @@ class UserController extends Controller
         $search = trim((string) $request->query('q', ''));
         $roleFilter = trim((string) $request->query('role', ''));
 
-        $users = User::with('roles')
+        $users = User::with(['roles', 'siswa.kelas'])
             ->when($search !== '', function ($q) use ($search) {
                 $q->where(function ($sub) use ($search) {
                     $sub->where('name', 'like', "%{$search}%")
@@ -48,12 +50,15 @@ class UserController extends Controller
             ->mapWithKeys(fn (string $r) => [$r => FormatHelper::labelRole($r)])
             ->all();
 
+        $siswaList = Siswa::with('kelas')->orderBy('nama_lengkap')->get(['id', 'user_id', 'kelas_id', 'nis', 'nama_lengkap']);
+
         return view('admin.users.index', compact(
             'users',
             'search',
             'roleFilter',
             'roleCounts',
             'roleOptions',
+            'siswaList',
         ));
     }
 
@@ -63,6 +68,7 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:150', 'unique:users,email'],
             'role' => ['required', Rule::in(self::AVAILABLE_ROLES)],
+            'siswa_id' => ['nullable', 'exists:siswa,id'],
             'password' => ['required', 'confirmed', Password::defaults()],
         ], [
             'name.required' => 'Nama lengkap wajib diisi.',
@@ -73,6 +79,17 @@ class UserController extends Controller
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
 
+        $siswaToLink = null;
+        if ($validated['role'] === 'siswa' && filled($validated['siswa_id'] ?? null)) {
+            $siswaToLink = Siswa::findOrFail((int) $validated['siswa_id']);
+            if ($siswaToLink->user_id !== null) {
+                return redirect()
+                    ->back()
+                    ->withInput()
+                    ->with('error', "Siswa {$siswaToLink->nama_lengkap} sudah ditautkan ke akun lain.");
+            }
+        }
+
         $user = User::create([
             'name' => trim($validated['name']),
             'email' => trim($validated['email']),
@@ -81,6 +98,10 @@ class UserController extends Controller
         ]);
 
         $user->syncRoles([$validated['role']]);
+
+        if ($siswaToLink) {
+            $siswaToLink->update(['user_id' => $user->id]);
+        }
 
         activity('manajemen_user')
             ->causedBy($request->user())
@@ -104,6 +125,7 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
             'role' => ['required', Rule::in(self::AVAILABLE_ROLES)],
+            'siswa_id' => ['nullable', 'exists:siswa,id'],
             'password' => ['nullable', 'confirmed', Password::defaults()],
         ], [
             'name.required' => 'Nama lengkap wajib diisi.',
@@ -141,6 +163,20 @@ class UserController extends Controller
 
         $user->update($updatePayload);
         $user->syncRoles([$validated['role']]);
+
+        if ($validated['role'] === 'siswa' && filled($validated['siswa_id'] ?? null)) {
+            $targetSiswa = Siswa::findOrFail((int) $validated['siswa_id']);
+            if ($targetSiswa->user_id !== null && (int) $targetSiswa->user_id !== (int) $user->id) {
+                return redirect()
+                    ->back()
+                    ->with('error', "Siswa {$targetSiswa->nama_lengkap} sudah ditautkan ke akun lain.");
+            }
+        }
+
+        Siswa::where('user_id', $user->id)->update(['user_id' => null]);
+        if ($validated['role'] === 'siswa' && filled($validated['siswa_id'] ?? null)) {
+            Siswa::where('id', (int) $validated['siswa_id'])->update(['user_id' => $user->id]);
+        }
 
         activity('manajemen_user')
             ->causedBy($request->user())

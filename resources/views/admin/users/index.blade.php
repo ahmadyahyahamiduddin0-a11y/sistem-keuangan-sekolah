@@ -6,12 +6,14 @@
         x-data="{
             createOpen: @js($errors->any() && old('_form_mode') === 'create'),
             editOpen: @js($errors->any() && old('_form_mode') === 'edit'),
+            createRole: @js(old('role', 'tata_usaha')),
             editData: {
                 id: @js(old('_edit_id')),
                 action: @js(old('_edit_action', '')),
                 name: @js(old('name', '')),
                 email: @js(old('email', '')),
                 role: @js(old('role', 'tata_usaha')),
+                siswa_id: @js(old('siswa_id', '')),
             },
             openEdit(item) {
                 this.editData = { ...item };
@@ -35,7 +37,7 @@
         </div>
 
         {{-- Role Summary Strip --}}
-        <div class="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div class="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-5">
             @foreach ($roleOptions as $roleKey => $roleText)
                 <div class="card p-4">
                     <p class="text-xs font-semibold text-slate-500">{{ $roleText }}</p>
@@ -88,6 +90,7 @@
                                     'bendahara' => 'border-emerald-200 bg-emerald-100 text-emerald-800',
                                     'kepala_sekolah' => 'border-amber-200 bg-amber-100 text-amber-800',
                                     'tata_usaha' => 'border-sky-200 bg-sky-100 text-sky-800',
+                                    'siswa' => 'border-teal-200 bg-teal-100 text-teal-800',
                                     default => 'border-slate-200 bg-slate-100 text-slate-600',
                                 };
                                 $editPayload = [
@@ -96,6 +99,7 @@
                                     'name' => $u->name,
                                     'email' => $u->email,
                                     'role' => $uRole ?: 'tata_usaha',
+                                    'siswa_id' => $u->siswa?->id ? (string) $u->siswa->id : '',
                                 ];
                                 $isSelf = auth()->id() === $u->id;
                             @endphp
@@ -112,6 +116,9 @@
                                                     <span class="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">Anda</span>
                                                 @endif
                                             </p>
+                                            @if ($u->siswa)
+                                                <p class="text-[11px] text-slate-500">Siswa: <span class="font-mono font-semibold">{{ $u->siswa->nis }}</span> &middot; {{ $u->siswa->kelas?->nama_kelas ?? '-' }}</p>
+                                            @endif
                                         </div>
                                     </div>
                                 </td>
@@ -191,12 +198,25 @@
 
                     <div>
                         <label class="form-label text-xs">Role / Hak Akses <span class="text-red-600">*</span></label>
-                        <select name="role" class="form-input" required>
+                        <select name="role" x-model="createRole" class="form-input" required>
                             @foreach ($roleOptions as $roleKey => $roleText)
-                                <option value="{{ $roleKey }}" {{ old('role', 'tata_usaha') === $roleKey ? 'selected' : '' }}>{{ $roleText }}</option>
+                                <option value="{{ $roleKey }}">{{ $roleText }}</option>
                             @endforeach
                         </select>
                         @error('role')<p class="form-error">{{ $message }}</p>@enderror
+                    </div>
+
+                    <div x-show="createRole === 'siswa'" x-cloak>
+                        <label class="form-label text-xs">Tautkan ke Data Siswa</label>
+                        <select name="siswa_id" class="form-input">
+                            <option value="">— Pilih Siswa —</option>
+                            @foreach ($siswaList as $s)
+                                <option value="{{ $s->id }}" {{ (string) old('siswa_id') === (string) $s->id ? 'selected' : '' }}>
+                                    {{ $s->nis }} — {{ $s->nama_lengkap }} ({{ $s->kelas?->nama_kelas ?? '-' }}){{ $s->user_id ? ' [Sudah Ditautkan]' : '' }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('siswa_id')<p class="form-error">{{ $message }}</p>@enderror
                     </div>
 
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -255,6 +275,18 @@
                         <select name="role" x-model="editData.role" class="form-input" required>
                             @foreach ($roleOptions as $roleKey => $roleText)
                                 <option value="{{ $roleKey }}">{{ $roleText }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div x-show="editData.role === 'siswa'" x-cloak>
+                        <label class="form-label text-xs">Tautkan ke Data Siswa</label>
+                        <select name="siswa_id" x-model="editData.siswa_id" class="form-input">
+                            <option value="">— Tidak Ditautkan —</option>
+                            @foreach ($siswaList as $s)
+                                <option value="{{ $s->id }}">
+                                    {{ $s->nis }} — {{ $s->nama_lengkap }} ({{ $s->kelas?->nama_kelas ?? '-' }})
+                                </option>
                             @endforeach
                         </select>
                     </div>
