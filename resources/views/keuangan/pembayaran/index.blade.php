@@ -190,6 +190,14 @@
                                         <a href="{{ route('pembayaran.pdf', $kodeUrl) }}" target="_blank" class="rounded-md bg-emerald-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-800">
                                             PDF A5
                                         </a>
+                                        @if ($row->status_pembatalan !== 'dibatalkan' && $canAjukanBatal)
+                                            <form method="POST" action="{{ route('pembayaran.kirim-wa', $kodeUrl) }}">
+                                                @csrf
+                                                <button type="submit" class="rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100" title="Kirim Kuitansi WA ke wali siswa">
+                                                    Kirim Kuitansi WA
+                                                </button>
+                                            </form>
+                                        @endif
                                         @if ($row->status_pembatalan === 'aktif' && $canAjukanBatal)
                                             <button
                                                 type="button"

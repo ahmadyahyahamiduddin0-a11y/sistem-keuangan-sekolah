@@ -8,6 +8,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SiswaController;
 use App\Http\Controllers\TagihanMassalController;
 use App\Http\Controllers\TahunAjaranController;
+use App\Http\Controllers\WhatsappController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -71,6 +72,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/kasir/siswa/{siswa}', [PembayaranController::class, 'kasir'])->name('kasir.siswa');
         Route::post('/kasir/siswa/{siswa}', [PembayaranController::class, 'store'])->name('kasir.store');
         Route::post('/pembayaran/{kodeUrl}/ajukan-batal', [PembayaranController::class, 'ajukanPembatalan'])->name('pembayaran.ajukan-batal');
+        Route::post('/pembayaran/{kodeUrl}/kirim-wa', [PembayaranController::class, 'kirimWa'])->name('pembayaran.kirim-wa');
     });
 
     // Persetujuan / Penolakan Pembatalan Transaksi (KHUSUS Bendahara)
@@ -85,6 +87,19 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/pembayaran/{kodeUrl}', [PembayaranController::class, 'show'])->name('pembayaran.show');
         Route::get('/pembayaran/{kodeUrl}/pdf', [PembayaranController::class, 'cetakPdf'])->name('pembayaran.pdf');
         Route::delete('/pembayaran/{kodeUrl}', [PembayaranController::class, 'destroy'])->name('pembayaran.destroy');
+    });
+
+    // Pengaturan WhatsApp Gateway & Template Pesan (Super Admin)
+    Route::middleware('role:super_admin')->group(function () {
+        Route::get('/pengaturan/whatsapp', [WhatsappController::class, 'settings'])->name('whatsapp.settings');
+        Route::put('/pengaturan/whatsapp', [WhatsappController::class, 'updateSettings'])->name('whatsapp.settings.update');
+        Route::post('/pengaturan/whatsapp/test', [WhatsappController::class, 'sendTest'])->name('whatsapp.test');
+    });
+
+    // Log Pengiriman WhatsApp & Kirim Ulang (Super Admin & Bendahara)
+    Route::middleware('role:super_admin|bendahara')->group(function () {
+        Route::get('/whatsapp/logs', [WhatsappController::class, 'logs'])->name('whatsapp.logs');
+        Route::post('/whatsapp/logs/{waLog}/resend', [WhatsappController::class, 'resend'])->name('whatsapp.logs.resend');
     });
 });
 

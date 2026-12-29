@@ -38,6 +38,10 @@ class SettingSeeder extends Seeder
             'wa_gateway_url' => 'https://api.fonnte.com/send',
             'wa_gateway_api_key' => '',
             'wa_gateway_sender' => '',
+            'wa_notif_kuitansi_enabled' => '1',
+            'wa_notif_pengingat_enabled' => '1',
+            'wa_template_kuitansi' => \App\Services\WhatsappService::defaultTemplateKuitansi(),
+            'wa_template_pengingat' => \App\Services\WhatsappService::defaultTemplatePengingat(),
         ];
 
         foreach ($defaults as $key => $value) {

@@ -7,6 +7,7 @@ use App\Models\Setting;
 use App\Models\Siswa;
 use App\Models\TagihanSiswa;
 use App\Services\KuitansiService;
+use App\Services\WhatsappService;
 use App\Support\FormatHelper;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -218,8 +219,12 @@ class PembayaranController extends Controller
     /**
      * Simpan transaksi pembayaran dari keranjang kasir.
      */
-    public function store(Request $request, Siswa $siswa, KuitansiService $kuitansiService): RedirectResponse
-    {
+    public function store(
+        Request $request,
+        Siswa $siswa,
+        KuitansiService $kuitansiService,
+        WhatsappService $whatsappService,
+    ): RedirectResponse {
         $validated = $request->validate([
             'tanggal_bayar' => ['required', 'date'],
             'metode' => ['required', Rule::in(['tunai', 'transfer'])],
@@ -308,10 +313,77 @@ class PembayaranController extends Controller
         });
 
         $kodeUrl = str_replace('/', '-', $kodeKuitansi);
+        $flashMessage = "Transaksi {$kodeKuitansi} berhasil disimpan.";
+
+        // Kirim notifikasi kuitansi WA otomatis melalui Laravel Queue (tidak menghambat kasir)
+        if ($whatsappService->isEnabled() && $whatsappService->isNotifKuitansiEnabled() && filled($siswa->no_hp_wali)) {
+            try {
+                $pesanWa = $whatsappService->buildKuitansiMessage($kodeKuitansi, $kuitansiService);
+                if ($pesanWa !== null) {
+                    $whatsappService->queueNotification(
+                        siswaId: $siswa->id,
+                        noTujuan: $siswa->no_hp_wali,
+                        jenisPesan: 'kuitansi',
+                        isiPesan: $pesanWa,
+                        dikirimOleh: $userId,
+                    );
+                    $flashMessage .= ' Notifikasi kuitansi WhatsApp dimasukkan ke antrean pengiriman.';
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         return redirect()
             ->route('pembayaran.show', $kodeUrl)
-            ->with('success', "Transaksi {$kodeKuitansi} berhasil disimpan.");
+            ->with('success', $flashMessage);
+    }
+
+    /**
+     * Kirim manual kuitansi pembayaran ke WhatsApp wali siswa via antrean (Queue).
+     */
+    public function kirimWa(
+        Request $request,
+        string $kodeUrl,
+        KuitansiService $kuitansiService,
+        WhatsappService $whatsappService,
+    ): RedirectResponse {
+        $kodeKuitansi = $kuitansiService->resolveKodeFromUrl($kodeUrl);
+        $kuitansi = $kuitansiService->summarizeKuitansi($kodeKuitansi);
+
+        abort_if($kuitansi === null, 404, 'Transaksi kuitansi tidak ditemukan.');
+
+        if ($kuitansi['status_pembatalan'] === 'dibatalkan') {
+            return redirect()
+                ->back()
+                ->with('warning', 'Tidak dapat mengirim kuitansi WA untuk transaksi yang sudah dibatalkan.');
+        }
+
+        $siswa = $kuitansi['siswa'];
+        if (! $siswa || blank($siswa->no_hp_wali)) {
+            return redirect()
+                ->back()
+                ->with('warning', 'Nomor HP/WhatsApp wali siswa belum diisi pada Data Siswa.');
+        }
+
+        $pesan = $whatsappService->buildKuitansiMessage($kodeKuitansi, $kuitansiService);
+        if ($pesan === null) {
+            return redirect()
+                ->back()
+                ->with('error', 'Gagal menyusun pesan kuitansi WhatsApp.');
+        }
+
+        $whatsappService->queueNotification(
+            siswaId: $siswa->id,
+            noTujuan: $siswa->no_hp_wali,
+            jenisPesan: 'kuitansi',
+            isiPesan: $pesan,
+            dikirimOleh: $request->user()->id,
+        );
+
+        return redirect()
+            ->back()
+            ->with('success', "Kuitansi {$kodeKuitansi} dijadwalkan untuk dikirim ke WhatsApp wali ({$siswa->no_hp_wali}).");
     }
 
     /**
