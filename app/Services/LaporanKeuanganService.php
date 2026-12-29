@@ -509,6 +509,8 @@ class LaporanKeuanganService
         }
 
         $candidates = [
+            storage_path('app/private/' . ltrim($logoPath, '/')),
+            storage_path('app/' . ltrim($logoPath, '/')),
             storage_path('app/public/' . ltrim($logoPath, '/')),
             public_path('storage/' . ltrim($logoPath, '/')),
             public_path(ltrim($logoPath, '/')),

@@ -1,13 +1,17 @@
 @php
     $user = auth()->user();
     $namaSekolah = \App\Models\Setting::getValue('nama_sekolah', config('app.name'));
+    $taglineSekolah = \App\Models\Setting::getValue('tagline_sekolah', 'Sistem Keuangan Sekolah') ?: 'Sistem Keuangan Sekolah';
+    $alamatSekolah = \App\Models\Setting::getValue('alamat_sekolah', '');
+    $logoUrl = \App\Support\ThemeHelper::logoUrl();
+    $themeCssVars = \App\Support\ThemeHelper::cssVariablesInline();
     $tahunAktif = \App\Models\TahunAjaran::active()->first();
     $roleName = $user?->getRoleNames()->first() ?? 'pengguna';
     $roleLabel = \App\Support\FormatHelper::labelRole($roleName);
 @endphp
 
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" style="{{ $themeCssVars }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -38,6 +42,8 @@
             {{-- Sidebar --}}
             @include('layouts.sidebar', [
                 'namaSekolah' => $namaSekolah,
+                'taglineSekolah' => $taglineSekolah,
+                'logoUrl' => $logoUrl,
                 'roleLabel' => $roleLabel,
                 'user' => $user,
             ])
@@ -139,7 +145,9 @@
                 </main>
 
                 <footer class="border-t border-slate-200 bg-white px-4 py-3 text-center text-xs font-medium text-slate-500 sm:px-6 lg:px-8">
-                    &copy; {{ date('Y') }} {{ $namaSekolah }} &middot; Sistem Keuangan Sekolah
+                    &copy; {{ date('Y') }} {{ $namaSekolah }}
+                    @if ($alamatSekolah) &middot; {{ $alamatSekolah }} @endif
+                    &middot; {{ $taglineSekolah }}
                 </footer>
             </div>
         </div>

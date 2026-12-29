@@ -3,7 +3,7 @@
     <x-slot name="header">{{ $isExecutive ? 'Dasbor Analitik Keuangan' : 'Dashboard' }}</x-slot>
 
     {{-- Welcome Banner --}}
-    <div class="mb-6 overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-900 via-emerald-800 to-emerald-700 p-6 text-white shadow-md">
+    <div class="theme-banner mb-6 overflow-hidden rounded-2xl p-6 text-white shadow-md">
         <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
                 <p class="text-xs font-bold uppercase tracking-wider text-emerald-200">Selamat Datang</p>

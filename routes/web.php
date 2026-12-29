@@ -8,11 +8,15 @@ use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\PembayaranController;
 use App\Http\Controllers\PosPembayaranController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SettingController;
 use App\Http\Controllers\SiswaController;
 use App\Http\Controllers\TagihanMassalController;
 use App\Http\Controllers\TahunAjaranController;
+use App\Http\Controllers\UserController;
 use App\Http\Controllers\WhatsappController;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/logo-sekolah', [SettingController::class, 'logo'])->name('sekolah.logo');
 
 Route::get('/', function () {
     return auth()->check()
@@ -128,6 +132,17 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/rekap-kelas', [LaporanController::class, 'rekapKelas'])->name('rekap-kelas');
         Route::get('/rekap-kelas/pdf', [LaporanController::class, 'rekapKelasPdf'])->name('rekap-kelas.pdf');
         Route::get('/rekap-kelas/csv', [LaporanController::class, 'rekapKelasCsv'])->name('rekap-kelas.csv');
+    });
+
+    // Manajemen Pengguna & Pengaturan Profil/Tampilan Sekolah (KHUSUS Super Admin)
+    Route::middleware('role:super_admin')->group(function () {
+        Route::get('/users', [UserController::class, 'index'])->name('users.index');
+        Route::post('/users', [UserController::class, 'store'])->name('users.store');
+        Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+
+        Route::get('/pengaturan/sekolah', [SettingController::class, 'index'])->name('settings.index');
+        Route::put('/pengaturan/sekolah', [SettingController::class, 'update'])->name('settings.update');
     });
 
     // Audit Log Aktivitas Sistem (KHUSUS Super Admin & Kepala Sekolah)
